@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABSENSI SMAN 1 DRAMAGA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" xintegrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+    <!-- Import Font Pengganti -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            transition: background 1s ease;
+        }
+        .morning-gradient { background: linear-gradient(120deg, #89f7fe 0%, #66a6ff 100%); }
+        .afternoon-gradient { background: linear-gradient(120deg, #ffc3a0 0%, #ffafbd 100%); }
+        .evening-gradient { background: linear-gradient(120deg, #2c3e50 0%, #4b79a1 100%); }
+
+        .title-font {
+            font-family: 'Playfair Display', serif;
+            font-weight: bold;
+        }
+        .modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+        .modal-container {
+            transition: transform 0.3s ease;
+        }
+        .admin-controls, .admin-actions {
+            display: none;
+        }
+        .hidden-field {
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.5s ease-in-out;
+            opacity: 0;
+        }
+        .visible-field {
+            max-height: 500px; /* Increased max-height to accommodate preview */
+            opacity: 1;
+            overflow: visible;
+        }
+        #camera-feed {
+            transform: scaleX(-1);
+        }
+        .bg-pattern {
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        .success-animation {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+        }
+        .success-animation .checkmark__circle {
+            stroke-dasharray: 166;
+            stroke-dashoffset: 166;
+            stroke-width: 2;
+            stroke-miterlimit: 10;
+            stroke: #4bb71b;
+            fill: #fff;
+            animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+        }
+        .success-animation .checkmark {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            display: block;
+            stroke-width: 2;
+            stroke: #fff;
+            stroke-miterlimit: 10;
+            margin: 10% auto;
+            box-shadow: inset 0px 0px 0px #4bb71b;
+            animation: fill .4s ease-in-out .4s forwards, scale .3s ease-in-out .9s both;
+        }
+        .success-animation .checkmark__check {
+            transform-origin: 50% 50%;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.8s forwards;
+        }
+        @keyframes stroke {
+            100% { stroke-dashoffset: 0; }
+        }
+        @keyframes scale {
+            0%, 100% { transform: none; }
+            50% { transform: scale3d(1.1, 1.1, 1); }
+        }
+        @keyframes fill {
+            100% { box-shadow: inset 0px 0px 0px 50px #4bb71b; }
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #report-modal-content, #report-modal-content * {
+                visibility: visible;
+            }
+            #report-modal-content {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            #report-actions {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-pattern">
+
+    <!-- Layar Pemilihan Peran -->
+    <div id="role-selection" class="flex flex-col items-center justify-center min-h-screen p-4">
+        
+        <div class="text-center mb-12 bg-white/30 backdrop-blur-sm p-8 sm:p-10 rounded-2xl shadow-lg border border-white/50">
+            <h1 class="text-3xl sm:text-4xl text-pink-600 title-font">ABSENSI SMAN 1 DRAMAGA</h1>
+            <p class="text-lg text-gray-600 mt-4">Silakan pilih peran Anda</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 w-full max-w-md md:max-w-2xl">
+            <button id="role-siswa-btn" class="bg-gradient-to-br from-purple-500 to-indigo-600 text-white font-bold p-6 rounded-2xl text-lg sm:text-xl transition transform hover:scale-105 shadow-lg flex flex-col items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14 mb-3" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
+                </svg>
+                <span>Masuk sebagai Siswa</span>
+            </button>
+            <button id="role-admin-btn" class="bg-gradient-to-br from-pink-500 to-rose-600 text-white font-bold p-6 rounded-2xl text-lg sm:text-xl transition transform hover:scale-105 shadow-lg flex flex-col items-center justify-center">
+                 <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14 mb-3" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-1.57 1.996A1.532 1.532 0 013.17 8.51c-1.56.38-1.56 2.6 0 2.98a1.532 1.532 0 01.948 2.286c-.836 1.372.734 2.942 1.996 1.57A1.532 1.532 0 018.51 16.83c.38 1.56 2.6 1.56 2.98 0a1.532 1.532 0 012.286-.948c1.372.836 2.942-.734 1.57-1.996A1.532 1.532 0 0116.83 11.49c1.56-.38 1.56-2.6 0-2.98a1.532 1.532 0 01-.948-2.286c.836-1.372-.734-2.942-1.996-1.57A1.532 1.532 0 0111.49 3.17zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+                </svg>
+                <span>Masuk sebagai Admin</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Konten Aplikasi Utama (Awalnya tersembunyi) -->
+    <div id="main-app" class="hidden py-10">
+        <!-- Tombol Ganti Peran -->
+        <div class="fixed top-4 right-4 z-20">
+            <button id="switch-role-btn" class="bg-gray-800 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-gray-700 transition">Ganti Peran</button>
+        </div>
+
+        <div class="w-full max-w-6xl mx-auto flex flex-col lg:flex-row gap-8 px-4">
+            <!-- Kolom Form Absensi (Hanya untuk Siswa) -->
+            <div id="attendance-column" class="w-full lg:w-1/3">
+                <div class="bg-white rounded-xl shadow-lg p-6 h-fit bg-opacity-70 backdrop-blur-sm border border-white/50">
+                    <div class="text-center p-4 border-b-2 border-dashed">
+                        <p id="current-date" class="font-semibold text-gray-700"></p>
+                        <div class="flex items-center justify-center gap-2">
+                            <h1 id="student-greeting" class="text-2xl font-bold text-gray-800 title-font mt-2">Selamat Datang!</h1>
+                            <button id="show-info-siswa" class="text-gray-400 hover:text-pink-600 transition-colors mt-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="text-gray-500 text-sm">di Absensi SMAN 1 Dramaga</p>
+                    </div>
+                    <div class="text-center py-4">
+                         <p id="motivational-quote" class="text-sm text-stone-500 italic px-4"></p>
+                    </div>
+
+                    <form id="attendance-form" class="space-y-6 pt-4">
+                        <div>
+                            <label for="student-name" class="block text-sm font-medium text-stone-700 mb-1">Pilih Nama</label>
+                            <select id="student-name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500 bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="student-class" class="block text-sm font-medium text-stone-700 mb-1">Pilih Kelas</label>
+                            <select id="student-class" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500 bg-white">
+                                <option value="" disabled selected>-- Pilih kelas --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-2">Status Kehadiran</label>
+                            <div class="grid grid-cols-2 gap-2 text-stone-700">
+                                <div class="flex items-center"><input id="hadir" name="status" type="radio" value="Hadir" required class="h-4 w-4 text-pink-600"><label for="hadir" class="ml-2">Hadir</label></div>
+                                <div class="flex items-center"><input id="sakit" name="status" type="radio" value="Sakit" class="h-4 w-4 text-pink-600"><label for="sakit" class="ml-2">Sakit</label></div>
+                                <div class="flex items-center"><input id="izin" name="status" type="radio" value="Izin" class="h-4 w-4 text-pink-600"><label for="izin" class="ml-2">Izin</label></div>
+                                <div class="flex items-center"><input id="alfa" name="status" type="radio" value="Alfa" class="h-4 w-4 text-pink-600"><label for="alfa" class="ml-2">Alfa</label></div>
+                            </div>
+                        </div>
+                        <!-- Kolom dinamis untuk alasan dan bukti -->
+                        <div id="reason-container" class="space-y-4 hidden-field">
+                            <div class="bg-yellow-50 p-3 rounded-lg border border-yellow-200 text-sm text-yellow-800 flex items-start">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                                </svg>
+                                <span>Untuk status <b>Sakit</b> atau <b>Izin</b>, wajib menyertakan foto bukti (surat dokter atau keterangan orang tua).</span>
+                            </div>
+                            <div>
+                               <label for="reason-text" class="block text-sm font-medium text-stone-700 mb-1">Alasan</label>
+                               <textarea id="reason-text" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500" placeholder="Tuliskan alasan Anda..."></textarea>
+                            </div>
+                            <div>
+                               <label for="proof-file" class="block text-sm font-medium text-stone-700 mb-1">Unggah Foto Bukti <span class="text-red-500">*</span></label>
+                               <!-- Menghapus tombol kamera dan div pembungkus flex -->
+                               <input type="file" id="proof-file" accept="image/*" class="w-full text-sm text-stone-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100">
+                               <div id="photo-preview-container" class="mt-2"></div>
+                            </div>
+                        </div>
+                        <!-- Tombol Aksi -->
+                        <div id="action-buttons">
+                            <div id="hadir-buttons" class="hidden-field grid grid-cols-2 gap-4">
+                                <button type="button" id="btn-absen-masuk" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition">Absen Masuk</button>
+                                <button type="button" id="btn-absen-pulang" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 transition">Absen Pulang</button>
+                            </div>
+                             <div id="other-buttons" class="hidden-field">
+                                <button type="submit" id="btn-kirim-absensi" class="w-full bg-pink-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-pink-700 transition flex items-center justify-center">
+                                    <span>Kirim Absensi</span>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Kolom Rekap Absensi -->
+            <div id="recap-column" class="w-full lg:w-2/3 bg-white rounded-xl shadow-lg p-8 flex flex-col" style="height: calc(100vh - 5rem);">
+                <div>
+                    <h2 class="text-2xl font-bold text-stone-800 title-font mb-4">Pusat Kontrol Admin</h2>
+                     <!-- Admin Dashboard Stats -->
+                    <div id="admin-dashboard" class="admin-controls grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-blue-50 p-4 rounded-lg text-center border border-blue-200"><p class="text-3xl font-bold text-blue-600" id="stat-hadir">0</p><p class="text-sm font-medium text-blue-500">Siswa Hadir</p></div>
+                        <div class="bg-yellow-50 p-4 rounded-lg text-center border border-yellow-200"><p class="text-3xl font-bold text-yellow-600" id="stat-absen">0</p><p class="text-sm font-medium text-yellow-500">Tidak Hadir</p></div>
+                        <div class="bg-green-50 p-4 rounded-lg text-center border border-green-200"><p class="text-3xl font-bold text-green-600" id="stat-persentase">0%</p><p class="text-sm font-medium text-green-500">Tingkat Kehadiran</p></div>
+                        <div class="bg-purple-50 p-4 rounded-lg text-center border border-purple-200">
+                            <p class="text-sm font-medium text-purple-500 mb-1">Siswa Paling Pagi ☀️</p>
+                            <p class="text-lg font-bold text-purple-600 truncate" id="student-of-the-day">-</p>
+                        </div>
+                    </div>
+                    <div class="admin-controls border-b pb-4 mb-4">
+                         <div class="flex flex-wrap justify-between items-center gap-4">
+                            <h3 class="text-lg font-bold text-stone-700">Rekap Data & Laporan</h3>
+                            <div class="flex flex-wrap gap-2">
+                                 <button id="show-achievement" class="bg-purple-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-purple-600">Prestasi</button>
+                                 <button id="create-report" class="bg-blue-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-blue-600">Laporan PDF</button>
+                                 <button id="export-csv" class="bg-green-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-green-600">Ekspor Excel</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mt-4">
+                            <h3 class="text-lg font-bold text-stone-700">Aksi Data</h3>
+                            <div class="flex flex-wrap gap-2">
+                             <button id="mark-alpha" class="bg-yellow-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-yellow-600">Tandai Alfa Otomatis</button>
+                             <button id="clear-recap" class="bg-red-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-red-600">Hapus Rekap Hari Ini</button>
+                              <button id="show-info" class="bg-gray-500 text-white text-sm font-semibold py-2 px-4 rounded-lg hover:bg-gray-600">Info Sekolah</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+               
+                <div class="overflow-auto flex-grow mt-4">
+                    <table class="w-full text-sm text-left text-stone-600">
+                        <thead class="text-xs text-stone-700 uppercase bg-gray-50 sticky top-0 z-10">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">No.</th>
+                                <th scope="col" class="px-6 py-3">Nama</th>
+                                <th scope="col" class="px-6 py-3">Kelas</th>
+                                <th scope="col" class="px-6 py-3">Status</th>
+                                <th scope="col" class="px-6 py-3">Masuk</th>
+                                <th scope="col" class="px-6 py-3">Pulang</th>
+                                <th scope="col" class="px-6 py-3">Keterangan</th>
+                                <th scope="col" class="px-6 py-3 admin-controls">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recap-table-body"></tbody>
+                    </table>
+                    <p id="no-data-message" class="text-center text-stone-600 py-8">Belum ada data absensi.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Login Admin -->
+    <div id="admin-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="modal-container bg-white w-full max-w-sm rounded-lg shadow-xl p-6">
+            <h3 class="text-xl font-bold text-center mb-4 text-stone-800 title-font">Login Admin</h3>
+            <p id="modal-error" class="text-red-500 text-center text-sm mb-4"></p>
+            <form id="admin-login-form">
+                <div class="mb-4">
+                    <label for="password" class="block text-sm font-medium text-stone-700 mb-1">Password</label>
+                    <input type="password" id="password" class="w-full px-4 py-2 border rounded-lg focus:ring-pink-500" required>
+                </div>
+                <div class="flex items-center justify-between">
+                    <button type="button" id="close-modal-btn" class="bg-gray-200 font-bold py-2 px-4 rounded-lg hover:bg-gray-300">Batal</button>
+                    <button type="submit" class="bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700">Login</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Tampilan Foto -->
+    <div id="image-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 hidden z-50">
+        <div class="modal-container bg-white max-w-lg w-full rounded-lg shadow-xl p-4 relative">
+            <button id="close-image-modal" class="absolute -top-4 -right-4 bg-white text-black rounded-full h-10 w-10 flex items-center justify-center font-bold text-xl">&times;</button>
+            <img id="modal-img" src="" alt="Bukti Kehadiran" class="max-h-[80vh] w-full object-contain">
+        </div>
+    </div>
+
+    <!-- Modal Kamera Dihapus -->
+    <!-- <div id="camera-modal" ...> ... </div> -->
+    <!-- <canvas id="photo-canvas" class="hidden"></canvas> -->
+
+
+    <!-- Modal Laporan Harian -->
+    <div id="report-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-40">
+        <div class="modal-container bg-white w-full max-w-3xl rounded-lg shadow-xl">
+            <div id="report-modal-content" class="p-8">
+                <div class="text-center border-b-2 border-black pb-4 mb-6">
+                    <h2 class="text-xl font-bold title-font">SMAN 1 DRAMAGA</h2>
+                    <p class="text-sm">Jl. Raya Dramaga KM. 7, Dramaga, Bogor, Jawa Barat 16680</p>
+                </div>
+                <h3 class="text-2xl font-bold text-center mb-2 text-stone-800 title-font">LAPORAN ABSENSI HARIAN RESMI</h3>
+                <p id="report-date" class="text-center text-stone-500 mb-8"></p>
+                
+                <div class="mb-6">
+                    <h4 class="font-bold text-lg mb-2 text-stone-700">Ringkasan Umum</h4>
+                    <div id="report-summary" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center"></div>
+                </div>
+
+                <div class="mb-6">
+                    <h4 class="font-bold text-lg mb-2 text-stone-700">Daftar Siswa Tidak Hadir</h4>
+                    <div id="report-absent-list" class="space-y-3 text-stone-600"></div>
+                </div>
+
+                <div class="mb-8">
+                    <h4 class="font-bold text-lg mb-2 text-green-600">Apresiasi Kehadiran Penuh 🌟</h4>
+                    <p class="text-sm text-stone-600 mb-2">Terima kasih kepada siswa berikut yang telah hadir sepenuhnya hari ini. Pertahankan prestasimu!</p>
+                    <div id="report-present-list" class="space-y-3 text-stone-800"></div>
+                </div>
+                <div class="mt-12 flex justify-between text-center text-sm">
+                    <div>
+                        <p>Mengetahui,</p>
+                        <p class="mt-16 font-bold">Sutikna Tri Wardaya, S.Pd</p>
+                        <p>Kepala Sekolah</p>
+                    </div>
+                     <div>
+                        <p>Disusun oleh,</p>
+                        <p class="mt-16 font-bold">(..............................)</p>
+                        <p>Admin</p>
+                    </div>
+                </div>
+            </div>
+             <div id="report-actions" class="bg-gray-100 p-4 flex justify-end items-center gap-4 rounded-b-lg">
+                <button id="download-pdf-btn" class="bg-red-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-700">Download PDF</button>
+                <button id="close-report-modal-btn" class="bg-gray-200 font-bold py-2 px-4 rounded-lg hover:bg-gray-300">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Informasi Sekolah -->
+    <div id="info-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-40">
+        <div class="modal-container bg-white w-full max-w-md rounded-lg shadow-xl p-8">
+            <h3 class="text-2xl font-bold text-center mb-6 text-stone-800 title-font">Informasi Sekolah</h3>
+            <div class="space-y-4 text-stone-700">
+                <p><strong>Nama Sekolah:</strong> SMAN 1 Dramaga</p>
+                <p><strong>Alamat:</strong> Jl. Raya Dramaga KM. 7, Dramaga, Bogor, Jawa Barat 16680</p>
+                <p><strong>Kepala Sekolah:</strong> Sutikna Tri Wardaya, S.Pd</p>
+                <p><strong>Email:</strong> <a href="mailto:info@sman1dramaga.sch.id" class="text-pink-600">info@sman1dramaga.sch.id</a></p>
+                <p><strong>Telepon:</strong> (0251) 8621234</p>
+            </div>
+            <div class="mt-8 text-center">
+                <button id="close-info-modal-btn" class="bg-gray-200 font-bold py-2 px-6 rounded-lg hover:bg-gray-300">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Prestasi Siswa -->
+    <div id="achievement-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-40">
+        <div class="modal-container bg-white w-full max-w-3xl rounded-lg shadow-xl">
+             <div class="p-8">
+                <h3 class="text-2xl font-bold text-center mb-6 text-stone-800 title-font">Prestasi Kehadiran Siswa</h3>
+                <div id="achievement-content" class="max-h-[60vh] overflow-y-auto">
+                    <!-- Content generated by JS -->
+                </div>
+            </div>
+            <div class="bg-gray-100 p-4 flex justify-end items-center gap-4 rounded-b-lg">
+                <button id="close-achievement-modal-btn" class="bg-gray-200 font-bold py-2 px-6 rounded-lg hover:bg-gray-300">Tutup</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="success-animation">
+        <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52"><circle class="checkmark__circle" cx="26" cy="26" r="25" fill="none"/><path class="checkmark__check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/></svg>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Supabase Client Initialization ---
+            const SUPABASE_URL = 'https://fdshhzkizqkyvzzvncdq.supabase.co';
+            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZkc2hoemtpenFreXZ6enZuY2RxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA5ODkyMTYsImV4cCI6MjA3NjU2NTIxNn0.t7KpF7SqTEaNZgg96ZVBkFdwl7RTDgYEU-LcuQJUym8';
+            const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+            // --- Element References ---
+            const studentGreeting = document.getElementById('student-greeting');
+            const motivationalQuote = document.getElementById('motivational-quote');
+            const currentDateEl = document.getElementById('current-date');
+            const attendanceColumn = document.getElementById('attendance-column');
+            const recapColumn = document.getElementById('recap-column');
+            const classSelect = document.getElementById('student-class');
+            const nameSelect = document.getElementById('student-name');
+            const form = document.getElementById('attendance-form');
+            const recapTableBody = document.getElementById('recap-table-body');
+            const noDataMessage = document.getElementById('no-data-message');
+            const clearButton = document.getElementById('clear-recap');
+            const exportButton = document.getElementById('export-csv');
+            const roleSelectionScreen = document.getElementById('role-selection');
+            const mainAppScreen = document.getElementById('main-app');
+            const roleSiswaBtn = document.getElementById('role-siswa-btn');
+            const roleAdminBtn = document.getElementById('role-admin-btn');
+            const switchRoleBtn = document.getElementById('switch-role-btn');
+            const adminModal = document.getElementById('admin-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const adminLoginForm = document.getElementById('admin-login-form');
+            const modalError = document.getElementById('modal-error');
+            const adminControls = document.querySelectorAll('.admin-controls');
+            const reasonContainer = document.getElementById('reason-container');
+            const hadirButtons = document.getElementById('hadir-buttons');
+            const otherButtons = document.getElementById('other-buttons');
+            const statusRadios = document.querySelectorAll('input[name="status"]');
+            const imageModal = document.getElementById('image-modal');
+            const modalImg = document.getElementById('modal-img');
+            const reportModal = document.getElementById('report-modal');
+            const infoModal = document.getElementById('info-modal');
+            const achievementModal = document.getElementById('achievement-modal');
+            const showInfoSiswaBtn = document.getElementById('show-info-siswa');
+            
+            // Elemen fitur kamera dihapus
+            // const cameraModal = document.getElementById('camera-modal');
+            // const cameraFeed = document.getElementById('camera-feed');
+            // const openCameraBtn = document.getElementById('open-camera-btn');
+            // const capturePhotoBtn = document.getElementById('capture-photo-btn');
+            // const closeCameraModalBtn = document.getElementById('close-camera-modal');
+            // const photoCanvas = document.getElementById('photo-canvas');
+            const photoPreviewContainer = document.getElementById('photo-preview-container');
+
+            let isAdminLoggedIn = false;
+            // Variabel terkait kamera dihapus
+            // let capturedImageData = null;
+            // let cameraStream = null;
+            const ADMIN_PASSWORD = "191919";
+
+            const studentList = [
+                "Adinda Kirana Putri", "Arya Bima Sena", "Aurora Cantika", "Bintang Adyatama",
+                "Cahaya Mentari", "Damar Wulan", "Elang Samudra", "Fajar Nugraha", "Gendis Ayu Lestari",
+                "Haikal Rahman", "Indah Permatasari", "Jihan Salsabila", "Kaila Anindita", "Lintang Asmoro",
+                "Muhammad Zidan Al-Ghifari", "Nayla Azzahra", "Putra Mahardika", "Qanita Salsabila",
+                "Raffa Aditya Pratama", "Saskia Anandita", "Tirta Anggara", "Zahra Alifah"
+            ];
+            
+            const quotes = [
+                "Pendidikan adalah senjata paling ampuh untuk mengubah dunia.",
+                "Masa depan adalah milik mereka yang menyiapkan hari ini.",
+                "Belajar dari kemarin, hidup untuk hari ini, berharap untuk besok.",
+                "Jangan berhenti ketika lelah. Berhentilah ketika selesai.",
+                "Sukses adalah jumlah dari usaha kecil yang diulang setiap hari."
+            ];
+
+            // --- Initialization ---
+            function setDynamicBackground() {
+                const hour = new Date().getHours();
+                const body = document.body;
+                body.classList.remove('morning-gradient', 'afternoon-gradient', 'evening-gradient', 'bg-pattern');
+                if (hour >= 5 && hour < 12) {
+                    body.classList.add('morning-gradient');
+                } else if (hour >= 12 && hour < 18) {
+                    body.classList.add('afternoon-gradient');
+                } else {
+                    body.classList.add('evening-gradient');
+                }
+            }
+
+            function populateClasses() {
+                const grades = [10, 11, 12];
+                const classLetters = Array.from({ length: 12 }, (_, i) => String.fromCharCode(65 + i));
+                classSelect.innerHTML = '<option value="" disabled selected>-- Pilih kelas --</option>';
+                grades.forEach(grade => {
+                    const optgroup = document.createElement('optgroup');
+                    optgroup.label = `Kelas ${grade}`;
+                    classLetters.forEach(letter => {
+                        const option = document.createElement('option');
+                        const className = `${grade} ${letter}`;
+                        option.value = className;
+                        option.textContent = className;
+                        optgroup.appendChild(option);
+                    });
+                    classSelect.appendChild(optgroup);
+                });
+            }
+
+            function populateNames() {
+                nameSelect.innerHTML = '<option value="" disabled selected>-- Pilih nama --</option>';
+                studentList.sort().forEach(name => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    nameSelect.appendChild(option);
+                });
+            }
+
+            function getTodayDateString() {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+            
+            // --- Core Logic (Supabase) ---
+            async function loadRecap() {
+                const { data: attendanceData, error } = await supabaseClient
+                    .from('absensi')
+                    .select('*')
+                    .eq('tanggal', getTodayDateString());
+
+                if (error) {
+                    console.error('Error fetching data:', error);
+                    alert('Gagal memuat data dari database.');
+                    return;
+                }
+
+                recapTableBody.innerHTML = ''; 
+                noDataMessage.style.display = attendanceData.length === 0 ? 'block' : 'none';
+
+                attendanceData.sort((a, b) => a.name.localeCompare(b.name)).sort((a,b) => a.class.localeCompare(b.class));
+
+                attendanceData.forEach((data, index) => {
+                    const row = document.createElement('tr');
+                    row.className = 'bg-white border-b';
+                    
+                    let statusColor;
+                    switch(data.status) {
+                        case 'Hadir': statusColor = 'text-green-600'; break;
+                        case 'Sakit': statusColor = 'text-yellow-600'; break;
+                        case 'Izin': statusColor = 'text-blue-600'; break;
+                        case 'Alfa': statusColor = 'text-red-600'; break;
+                        default: statusColor = 'text-stone-600';
+                    }
+                    
+                    let keteranganHTML = data.reason || '-';
+                    if (data.proof) {
+                        keteranganHTML = `<img src="${data.proof}" alt="bukti" class="w-10 h-10 object-cover rounded-md cursor-pointer hover:opacity-80 transition" onclick="showImageModal('${data.proof}')" title="Lihat Bukti">`;
+                    }
+                    
+                    let adminActionsHTML = '';
+                    if (isAdminLoggedIn) {
+                        let waButtonHTML = '';
+                        if (data.status !== 'Hadir') {
+                            waButtonHTML = `<button onclick="sendWhatsAppReport('${data.name}', '${data.class}', '${data.status}')" class="text-green-600 hover:underline">Lapor Ortu (WA)</button>`;
+                        }
+                        adminActionsHTML = `<td class="px-6 py-4 admin-actions space-x-2">
+                            ${waButtonHTML}
+                            <button onclick="deleteEntry(${data.id})" class="text-red-600 hover:underline">Hapus</button>
+                        </td>`;
+                    }
+
+                    row.innerHTML = `
+                        <td class="px-6 py-4">${index + 1}</td>
+                        <td class="px-6 py-4 font-medium text-stone-900">${data.name}</td>
+                        <td class="px-6 py-4">${data.class}</td>
+                        <td class="px-6 py-4 font-semibold ${statusColor}">${data.status}</td>
+                        <td class="px-6 py-4">${data.jam_masuk || '-'}</td>
+                        <td class="px-6 py-4">${data.jam_pulang || '-'}</td>
+                        <td class="px-6 py-4">${keteranganHTML}</td>
+                        ${adminActionsHTML}`;
+                    recapTableBody.appendChild(row);
+                });
+                
+                if (isAdminLoggedIn) {
+                    document.querySelectorAll('.admin-actions').forEach(el => el.style.display = 'table-cell');
+                    updateAdminDashboard(attendanceData);
+                }
+            }
+            
+            function showSuccessAnimation() {
+                const successAnimation = document.querySelector('.success-animation');
+                successAnimation.style.display = 'block';
+                setTimeout(() => {
+                    successAnimation.style.display = 'none';
+                }, 2000);
+            }
+            
+            async function handleAttendanceAction(actionType) {
+                const studentName = nameSelect.value;
+                const studentClass = classSelect.value;
+                const today = getTodayDateString();
+
+                if (!studentName || !studentClass) {
+                    alert('Nama dan Kelas harus diisi!');
+                    return;
+                }
+
+                const { data: existingEntry, error: fetchError } = await supabaseClient
+                    .from('absensi')
+                    .select('*')
+                    .eq('name', studentName)
+                    .eq('tanggal', today)
+                    .single();
+
+                if(fetchError && fetchError.code !== 'PGRST116') { // PGRST116 is 'No rows found', which is fine.
+                    console.error('Error checking existing entry:', fetchError);
+                    alert('Gagal memeriksa data.');
+                    return;
+                }
+
+                const currentTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                if (actionType === 'masuk') {
+                    if (existingEntry && existingEntry.jam_masuk) {
+                        alert('Anda sudah melakukan absen masuk hari ini.');
+                        return;
+                    }
+                    const { error } = await supabaseClient.from('absensi').upsert({
+                        id: existingEntry ? existingEntry.id : undefined,
+                        tanggal: today,
+                        name: studentName,
+                        class: studentClass,
+                        status: 'Hadir',
+                        jam_masuk: currentTime
+                    });
+                    if (error) { console.error(error); alert('Gagal menyimpan absen masuk.'); } else { showSuccessAnimation(); }
+                } else if (actionType === 'pulang') {
+                     if (!existingEntry || !existingEntry.jam_masuk) {
+                        alert('Anda harus absen masuk terlebih dahulu.');
+                        return;
+                    }
+                    if (existingEntry.jam_pulang) {
+                        alert('Anda sudah melakukan absen pulang hari ini.');
+                        return;
+                    }
+                    const { error } = await supabaseClient.from('absensi').update({ jam_pulang: currentTime }).eq('id', existingEntry.id);
+                    if (error) { console.error(error); alert('Gagal menyimpan absen pulang.'); } else { showSuccessAnimation(); }
+                }
+                
+                loadRecap();
+            }
+
+            async function markAbsenteesAsAlpha() {
+                const { data: attendanceData, error } = await supabaseClient.from('absensi').select('name').eq('tanggal', getTodayDateString());
+                if (error) {
+                    alert('Gagal mengambil data hari ini.');
+                    return;
+                }
+                
+                const presentStudents = attendanceData.map(s => s.name);
+                const absentees = studentList.filter(s => !presentStudents.includes(s));
+
+                if (absentees.length === 0) {
+                    alert('Semua siswa sudah tercatat absensinya hari ini.');
+                    return;
+                }
+
+                if (confirm(`Anda akan menandai ${absentees.length} siswa sebagai Alfa. Lanjutkan?`)) {
+                    const absenteesToInsert = absentees.map(name => ({
+                        tanggal: getTodayDateString(),
+                        name: name,
+                        class: 'Belum diisi',
+                        status: 'Alfa',
+                        reason: 'Tidak ada keterangan'
+                    }));
+
+                    const { error: insertError } = await supabaseClient.from('absensi').insert(absenteesToInsert);
+                    if (insertError) {
+                        console.error(insertError);
+                        alert(`Gagal menandai ${absentees.length} siswa sebagai Alfa.`);
+                    } else {
+                        alert(`${absentees.length} siswa berhasil ditandai sebagai Alfa.`);
+                    }
+                    loadRecap();
+                }
+            }
+            
+            window.sendWhatsAppReport = function(name, studentClass, status) {
+                const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                let message = `*[INFO ABSENSI SMAN 1 DRAMAGA]*\n\n`;
+                message += `Dengan hormat,\n`;
+                message += `Kami informasikan bahwa ananda *${name}* dari kelas *${studentClass}*, pada hari ini, ${today}, tercatat *${status.toUpperCase()}*.\n\n`;
+                
+                if (status === 'Sakit' || status === 'Izin') {
+                    message += `Mohon konfirmasi atau kirimkan surat keterangan jika belum.\n\n`;
+                } else if (status === 'Alfa') {
+                    message += `Mohon informasinya mengenai ketidakhadiran ananda.\n\n`;
+                }
+                
+                message += `Terima kasih atas perhatian Bapak/Ibu.\n\n`;
+                message += `Hormat kami,\n`;
+                message += `*Admin Absensi SMAN 1 Dramaga*`;
+
+                const encodedMessage = encodeURIComponent(message);
+                const whatsappUrl = `https://wa.me/?text=${encodedMessage}`;
+
+                window.open(whatsappUrl, '_blank');
+            }
+
+            // --- UI/View Logic ---
+            function setupStudentView() {
+                const hour = new Date().getHours();
+                let greeting = 'Selamat Datang!';
+                if (hour >= 5 && hour < 11) greeting = 'Selamat Pagi!';
+                else if (hour >= 11 && hour < 15) greeting = 'Selamat Siang!';
+                else if (hour >= 15 && hour < 19) greeting = 'Selamat Sore!';
+                else greeting = 'Selamat Malam!';
+                studentGreeting.textContent = greeting;
+                currentDateEl.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+                motivationalQuote.textContent = `"${quotes[Math.floor(Math.random() * quotes.length)]}"`;
+            }
+
+            function findStudentOfTheDay(attendanceData) {
+                const presentStudents = attendanceData.filter(s => s.status === 'Hadir' && s.jam_masuk);
+                if (presentStudents.length === 0) return '-';
+                
+                presentStudents.sort((a,b) => a.jam_masuk.localeCompare(b.jam_masuk));
+                return presentStudents[0].name;
+            }
+
+            function updateAdminDashboard(attendanceData) {
+                const totalStudents = studentList.length;
+                const summary = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0 };
+                attendanceData.forEach(s => {
+                    if(summary.hasOwnProperty(s.status)) {
+                        summary[s.status]++;
+                    }
+                });
+
+                const hadirCount = summary.Hadir;
+                const absenCount = summary.Sakit + summary.Izin + summary.Alfa;
+                const persentase = totalStudents > 0 ? Math.round((hadirCount / totalStudents) * 100) : 0;
+                
+                document.getElementById('stat-hadir').textContent = hadirCount;
+                document.getElementById('stat-absen').textContent = absenCount;
+                document.getElementById('stat-persentase').textContent = `${persentase}%`;
+                document.getElementById('student-of-the-day').textContent = findStudentOfTheDay(attendanceData);
+            }
+
+            function setAdminView(isLoggedIn) {
+                isAdminLoggedIn = isLoggedIn;
+                adminControls.forEach(el => {
+                    el.style.display = isLoggedIn ? 'flex' : 'none';
+                });
+
+                if (isLoggedIn) {
+                    attendanceColumn.style.display = 'none';
+                    recapColumn.classList.remove('lg:w-2/3');
+                    recapColumn.classList.add('lg:w-full');
+                } else {
+                    attendanceColumn.style.display = 'block';
+                    recapColumn.classList.remove('lg:w-full');
+                    recapColumn.classList.add('lg:w-2/3');
+                }
+                loadRecap();
+            }
+
+            function updateFormVisibility(status) {
+                hadirButtons.classList.add('hidden-field');
+                otherButtons.classList.add('hidden-field');
+                reasonContainer.classList.add('hidden-field');
+
+                hadirButtons.classList.remove('visible-field');
+                otherButtons.classList.remove('visible-field');
+                reasonContainer.classList.remove('visible-field');
+
+                if (status === 'Hadir') {
+                    hadirButtons.classList.remove('hidden-field');
+                    hadirButtons.classList.add('visible-field');
+                } else if (status === 'Sakit' || status === 'Izin') {
+                    reasonContainer.classList.remove('hidden-field');
+                    reasonContainer.classList.add('visible-field');
+                    otherButtons.classList.remove('hidden-field');
+                    otherButtons.classList.add('visible-field');
+                } else if (status === 'Alfa') {
+                    otherButtons.classList.remove('hidden-field');
+                    otherButtons.classList.add('visible-field');
+                }
+            }
+            
+            window.showImageModal = function(src) {
+                modalImg.src = src;
+                imageModal.classList.remove('hidden');
+            }
+
+            async function generateReport() {
+                const { data: attendanceData, error } = await supabaseClient.from('absensi').select('*').eq('tanggal', getTodayDateString());
+                if(error) { alert('Gagal memuat data untuk laporan.'); return; }
+                
+                const reportDateEl = document.getElementById('report-date');
+                const reportSummaryEl = document.getElementById('report-summary');
+                const reportAbsentListEl = document.getElementById('report-absent-list');
+                const reportPresentListEl = document.getElementById('report-present-list');
+
+                reportDateEl.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                
+                const summary = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0 };
+                const groupedStudents = {};
+
+                attendanceData.forEach(s => {
+                    summary[s.status]++;
+                    if (!groupedStudents[s.class]) {
+                        groupedStudents[s.class] = { present: [], absent: [] };
+                    }
+                    if (s.status === 'Hadir') {
+                        groupedStudents[s.class].present.push(s);
+                    } else {
+                        groupedStudents[s.class].absent.push(s);
+                    }
+                });
+
+                reportSummaryEl.innerHTML = `
+                    <div><p class="font-bold text-2xl text-green-600">${summary.Hadir}</p><p class="text-sm text-stone-500">Hadir</p></div>
+                    <div><p class="font-bold text-2xl text-yellow-600">${summary.Sakit}</p><p class="text-sm text-stone-500">Sakit</p></div>
+                    <div><p class="font-bold text-2xl text-blue-600">${summary.Izin}</p><p class="text-sm text-stone-500">Izin</p></div>
+                    <div><p class="font-bold text-2xl text-red-600">${summary.Alfa}</p><p class="text-sm text-stone-500">Alfa</p></div>
+                `;
+
+                let absentHTML = '';
+                let presentHTML = '';
+                const sortedClasses = Object.keys(groupedStudents).sort();
+
+                sortedClasses.forEach(className => {
+                    const absents = groupedStudents[className].absent;
+                    const presents = groupedStudents[className].present;
+
+                    if (absents.length > 0) {
+                        absentHTML += `<h5 class="font-semibold mt-2 text-stone-800">Kelas ${className}</h5><ul class="list-disc list-inside ml-4">`;
+                        absents.forEach(s => {
+                            absentHTML += `<li><b>${s.name}</b>: ${s.status} - ${s.reason || 'Tanpa keterangan'}.</li>`;
+                        });
+                        absentHTML += `</ul>`;
+                    }
+                    if (presents.length > 0) {
+                        presentHTML += `<h5 class="font-semibold mt-2 text-stone-800">Kelas ${className}</h5><div class="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1">`;
+                        presents.forEach(s => {
+                           presentHTML += `<span>- ${s.name}</span>`;
+                        });
+                        presentHTML += `</div>`;
+                    }
+                });
+                
+                reportAbsentListEl.innerHTML = absentHTML || `<p>Tidak ada siswa yang absen hari ini.</p>`;
+                reportPresentListEl.innerHTML = presentHTML || `<p class="text-sm col-span-full">Belum ada siswa yang hadir sepenuhnya.</p>`;
+
+                reportModal.classList.remove('hidden');
+            }
+
+            async function generateAchievementReport() {
+                const achievementContent = document.getElementById('achievement-content');
+                
+                const { data, error } = await supabaseClient.from('absensi').select('name, class, status');
+                if (error) {
+                    achievementContent.innerHTML = `<p class="text-center text-red-600 py-8">Gagal memuat data prestasi.</p>`;
+                    return;
+                }
+                
+                const studentStats = {};
+                data.forEach(entry => {
+                    if (!studentStats[entry.name]) {
+                        studentStats[entry.name] = { class: entry.class, Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0 };
+                    }
+                    if(studentStats[entry.name].hasOwnProperty(entry.status)) {
+                       studentStats[entry.name][entry.status]++;
+                    }
+                });
+
+                const rankedStudents = Object.entries(studentStats).map(([name, stats]) => ({ name, ...stats }))
+                    .sort((a, b) => b.Hadir - a.Hadir || a.Alfa - b.Alfa);
+
+                if (rankedStudents.length === 0) {
+                    achievementContent.innerHTML = `<p class="text-center text-stone-600 py-8">Belum ada data absensi historis untuk ditampilkan.</p>`;
+                    return;
+                }
+                
+                const groupedByClass = rankedStudents.reduce((acc, student) => {
+                    const className = student.class;
+                    if (!acc[className]) {
+                        acc[className] = [];
+                    }
+                    acc[className].push(student);
+                    return acc;
+                }, {});
+
+                let tableHTML = '';
+                const sortedClasses = Object.keys(groupedByClass).sort();
+
+                sortedClasses.forEach(className => {
+                    tableHTML += `
+                        <h4 class="font-bold text-lg text-stone-800 bg-gray-100 p-2 rounded-md mt-4">${className}</h4>
+                        <table class="w-full text-sm text-left text-stone-600 mt-2">
+                            <thead class="text-xs text-stone-700 uppercase bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3">Peringkat</th>
+                                    <th class="px-4 py-3">Nama Siswa</th>
+                                    <th class="px-4 py-3 text-center text-green-600">Hadir</th>
+                                    <th class="px-4 py-3 text-center text-yellow-600">Sakit</th>
+                                    <th class="px-4 py-3 text-center text-blue-600">Izin</th>
+                                    <th class="px-4 py-3 text-center text-red-600">Alfa</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                    `;
+                    groupedByClass[className].forEach((student, index) => {
+                         tableHTML += `
+                            <tr class="bg-white border-b hover:bg-gray-50">
+                                <td class="px-4 py-3 font-bold text-center">${index + 1}</td>
+                                <td class="px-4 py-3 font-medium text-stone-900">${student.name}</td>
+                                <td class="px-4 py-3 text-center font-semibold text-green-600">${student.Hadir}</td>
+                                <td class="px-4 py-3 text-center">${student.Sakit}</td>
+                                <td class="px-4 py-3 text-center">${student.Izin}</td>
+                                <td class="px-4 py-3 text-center font-semibold text-red-600">${student.Alfa}</td>
+                            </tr>
+                        `;
+                    });
+                     tableHTML += `</tbody></table>`;
+                });
+                
+                achievementContent.innerHTML = tableHTML;
+            }
+
+            function downloadReportAsPDF() {
+                // ... (fungsi sama)
+            }
+
+            // --- Fungsi Kamera Dihapus ---
+            // async function startCamera() { ... }
+            // function stopCamera() { ... }
+            // function takePicture() { ... }
+
+            // --- Event Listeners ---
+            roleSiswaBtn.addEventListener('click', () => {
+                roleSelectionScreen.classList.add('hidden');
+                mainAppScreen.classList.remove('hidden');
+                setAdminView(false);
+                setupStudentView();
+            });
+
+            roleAdminBtn.addEventListener('click', () => {
+                roleSelectionScreen.classList.add('hidden');
+                mainAppScreen.classList.add('hidden'); 
+                adminModal.classList.remove('hidden');
+            });
+
+            switchRoleBtn.addEventListener('click', () => {
+                mainAppScreen.classList.add('hidden');
+                roleSelectionScreen.classList.remove('hidden');
+                setAdminView(false);
+                form.reset();
+                updateFormVisibility(null);
+            });
+
+            closeModalBtn.addEventListener('click', () => {
+                adminModal.classList.add('hidden');
+                roleSelectionScreen.classList.remove('hidden');
+                modalError.textContent = '';
+            });
+            
+            adminLoginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const password = document.getElementById('password').value;
+                if (password === ADMIN_PASSWORD) {
+                    adminModal.classList.add('hidden');
+                    mainAppScreen.classList.remove('hidden');
+                    setAdminView(true);
+                    document.getElementById('password').value = '';
+                    modalError.textContent = '';
+                } else {
+                    modalError.textContent = 'Password salah!';
+                }
+            });
+
+            statusRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => updateFormVisibility(e.target.value));
+            });
+            
+            document.getElementById('btn-absen-masuk').addEventListener('click', () => handleAttendanceAction('masuk'));
+            document.getElementById('btn-absen-pulang').addEventListener('click', () => handleAttendanceAction('pulang'));
+            
+            form.addEventListener('submit', async function(event) {
+                event.preventDefault();
+                const studentName = nameSelect.value;
+                const studentClass = classSelect.value;
+                const attendanceStatus = document.querySelector('input[name="status"]:checked');
+
+                if (!studentName || !studentClass || !attendanceStatus) {
+                    alert('Harap lengkapi Nama, Kelas, dan Status!');
+                    return;
+                }
+
+                const { data: existingEntry } = await supabaseClient.from('absensi').select('id').eq('name', studentName).eq('tanggal', getTodayDateString()).single();
+                if (existingEntry) {
+                    alert('Anda sudah tercatat absen hari ini.');
+                    return;
+                }
+
+                const reason = document.getElementById('reason-text').value;
+                const proofFile = document.getElementById('proof-file').files[0];
+                
+                // --- VALIDASI FOTO UNTUK SAKIT/IZIN ---
+                // Diperbarui: hanya cek proofFile, capturedImageData dihapus
+                if ((attendanceStatus.value === 'Sakit' || attendanceStatus.value === 'Izin') && !proofFile) {
+                     alert('⚠️ PERHATIAN: Untuk status Sakit atau Izin, WAJIB menyertakan foto bukti (surat dokter/keterangan orang tua) sebelum mengirim absensi.');
+                     return;
+                }
+                // --------------------------------------
+
+                const submitBtn = document.getElementById('btn-kirim-absensi');
+                const originalBtnText = submitBtn.innerHTML;
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span>Mengirim...</span>';
+
+                let proofDataUrl = '';
+
+                // Handle file upload
+                // Diperbarui: Hanya cek proofFile
+                if (proofFile) {
+                    const file = proofFile;
+                    const fileName = `${studentName.replace(/\s+/g, '-')}-${Date.now()}.jpg`;
+                    const { data, error } = await supabaseClient.storage.from('bukti-absensi').upload(`public/${fileName}`, file);
+                    if (error) {
+                        console.error('Upload error:', error);
+                        alert('Gagal mengunggah foto bukti. Silakan coba lagi.');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalBtnText;
+                        return;
+                    }
+                    // PERBAIKAN: Mengambil URL publik dengan benar.
+                    // Properti yang benar adalah `publicUrl` (dengan 'u' kecil) dan berada di dalam objek 'data'.
+                    const { data: urlData } = supabaseClient.storage.from('bukti-absensi').getPublicUrl(`public/${fileName}`);
+                    
+                    if (!urlData || !urlData.publicUrl) {
+                        console.error('Failed to get public URL from response:', urlData);
+                        alert('Gagal mendapatkan URL foto bukti setelah diunggah.');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalBtnText;
+                        return;
+                    }
+                    proofDataUrl = urlData.publicUrl;
+                }
+                
+                const { error: insertError } = await supabaseClient.from('absensi').insert({
+                    tanggal: getTodayDateString(),
+                    name: studentName,
+                    class: studentClass,
+                    status: attendanceStatus.value,
+                    reason: reason,
+                    proof: proofDataUrl
+                });
+
+                if (insertError) {
+                    console.error('Insert error:', insertError);
+                    alert('Gagal menyimpan absensi.');
+                } else {
+                    showSuccessAnimation();
+                    loadRecap();
+                    form.reset();
+                    updateFormVisibility(null);
+                    photoPreviewContainer.innerHTML = '';
+                    // capturedImageData = null; // Dihapus
+                }
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+            });
+            
+            window.deleteEntry = async function(id) {
+                if (confirm('Apakah Anda yakin ingin menghapus data ini?')) {
+                    const { error } = await supabaseClient.from('absensi').delete().eq('id', id);
+                    if(error) {
+                        console.error(error);
+                        alert('Gagal menghapus data.');
+                    }
+                    loadRecap();
+                }
+            };
+
+            clearButton.addEventListener('click', async function() {
+                if (confirm('PERINGATAN: Anda akan menghapus SEMUA data rekap HARI INI. Aksi ini tidak bisa dibatalkan. Lanjutkan?')) {
+                     const { error } = await supabaseClient.from('absensi').delete().eq('tanggal', getTodayDateString());
+                    if(error) {
+                        console.error(error);
+                        alert('Gagal menghapus rekap.');
+                    }
+                    loadRecap();
+                }
+            });
+
+            exportButton.addEventListener('click', async () => {
+                const { data: attendanceData, error } = await supabaseClient.from('absensi').select('*').eq('tanggal', getTodayDateString());
+                if (error || attendanceData.length === 0) {
+                    alert('Tidak ada data untuk diekspor.');
+                    return;
+                }
+                
+                let csvContent = "data:text/csv;charset=utf-8,\uFEFFNo;Nama;Kelas;Status;Jam Masuk;Jam Pulang;Alasan\n";
+                attendanceData.forEach((row, index) => {
+                    csvContent += `${index + 1};"${row.name}";"${row.class}";"${row.status}";"${row.jam_masuk || ''}";"${row.jam_pulang || ''}";"${row.reason || ''}"\n`;
+                });
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `rekap_absensi_${getTodayDateString()}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+
+            document.getElementById('close-image-modal').addEventListener('click', () => imageModal.classList.add('hidden'));
+            document.getElementById('create-report').addEventListener('click', generateReport);
+            document.getElementById('close-report-modal-btn').addEventListener('click', () => reportModal.classList.add('hidden'));
+            document.getElementById('download-pdf-btn').addEventListener('click', downloadReportAsPDF);
+
+            document.getElementById('show-info').addEventListener('click', () => infoModal.classList.remove('hidden'));
+            document.getElementById('close-info-modal-btn').addEventListener('click', () => infoModal.classList.add('hidden'));
+            document.getElementById('show-achievement').addEventListener('click', () => {
+                generateAchievementReport();
+                achievementModal.classList.remove('hidden');
+            });
+            document.getElementById('close-achievement-modal-btn').addEventListener('click', () => achievementModal.classList.add('hidden'));
+            document.getElementById('mark-alpha').addEventListener('click', markAbsenteesAsAlpha);
+            showInfoSiswaBtn.addEventListener('click', () => infoModal.classList.remove('hidden'));
+
+            // Event listener kamera dihapus
+            // openCameraBtn.addEventListener('click', startCamera);
+            // closeCameraModalBtn.addEventListener('click', stopCamera);
+            // capturePhotoBtn.addEventListener('click', takePicture);
+
+            document.getElementById('proof-file').addEventListener('change', (event) => {
+                // capturedImageData = null; // Dihapus
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        photoPreviewContainer.innerHTML = `<img src="${e.target.result}" class="h-16 w-16 object-cover rounded-md mt-2" alt="Preview File">`;
+                    }
+                    reader.readAsDataURL(file);
+                } else {
+                    photoPreviewContainer.innerHTML = '';
+                }
+            });
+
+
+            // --- Initial Load ---
+            setDynamicBackground();
+            populateClasses();
+            populateNames();
+            loadRecap();
+
+        });
+    </script>
+</body>
+</html>
